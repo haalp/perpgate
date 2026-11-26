@@ -70,3 +70,9 @@ is opened.
 - 2026-11-19. A pair's history is now split at every hole longer than three days and each stretch is
   processed on its own, because Binance reuses tickers (LIT: Litentry, later Lighter). Momentum returns are
   blank until a full window has passed since the hole. Decided from the data layout, not from results.
+- 2026-11-26. Three data defects found by inspecting the files, not the results, and repaired in
+  `scripts/bars.py`: (1) the dataset repeats a delisted contract's last price with zero volume, which hid the
+  LIT (Litentry to Lighter) and PUMP ticker reuse; such stretches are now removed. (2) SOL's daily file lacks
+  213 days that its 15m file has, which kept SOL out of the universe for April to August 2021; daily bars are
+  now rebuilt from 15m. (3) Every pair has a three-day hole at 2022-02-26, so the split threshold moved from
+  three to seven days. The training-period tables seen before this date came from the uncorrected data.

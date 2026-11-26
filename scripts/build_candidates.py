@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling scripts
+from bars import SUFFIX, daily_bars, load_bars  # noqa: E402
 
 M15 = pd.Timedelta("15min")
 LOCAL_TZ = "Europe/Istanbul"   # day / week / month / year opens and the hour, dow features use this clock
@@ -45,8 +46,9 @@ STOP_PCT_MIN, STOP_PCT_MAX = 0.003, 0.05   # skip stops tighter than 0.3% or wid
 HORIZON_BARS = 672       # 7 days of 15m bars, then the trade is closed at market
 TP1_R, TP2_R = 2.0, 3.0
 # A hole this long in a pair's history is treated as a new start: Binance reuses tickers (LIT was Litentry and
-# is now Lighter), and levels, averages and returns must never be computed across the two.
-GAP_SPLIT = pd.Timedelta("3D")
+# is now Lighter), and levels, averages and returns must never be computed across the two. Seven days, because
+# the dataset itself has a three-day hole in every pair (2022-02-26 to 2022-03-01) that is not a new asset.
+GAP_SPLIT = pd.Timedelta("7D")
 MIN_SEGMENT_BARS = 96 * 30   # a stretch needs 30 days of 15m bars before it can produce candidates
 
 
@@ -248,7 +250,7 @@ def add_momentum(c: pd.DataFrame, data: Path) -> pd.DataFrame:
     30-day return, each from the last daily bar that had closed before entry and each signed in the
     direction of the trade (for a short, a falling pair ranks high). This is how "a strongly trending
     pair" is measured without hindsight."""
-    from fetch_universe import SUFFIX, base_of, excluded_bases
+    from fetch_universe import base_of, excluded_bases
 
     excluded = excluded_bases(data)
     files = [f for f in sorted((data / "raw" / "futures" / "1d").glob(f"*{SUFFIX}.parquet"))
@@ -257,7 +259,7 @@ def add_momentum(c: pd.DataFrame, data: Path) -> pd.DataFrame:
     if not files:
         print("no 1d files found - momentum features left empty")
         return c.assign(**{k: np.nan for k in cols})
-    px = pd.DataFrame({f.stem: load_15m(f)["close"] for f in files}).sort_index()
+    px = pd.DataFrame({f.stem: daily_bars(data, f.stem)["close"] for f in files}).sort_index()
     px = px.reindex(pd.date_range(px.index.min(), px.index.max(), freq="D"))   # one row per calendar day
     # a return is only valid if the pair traded without a hole longer than GAP_SPLIT inside the window,
     # so a reused ticker never gets a return measured from the previous asset's price
@@ -282,10 +284,7 @@ def add_momentum(c: pd.DataFrame, data: Path) -> pd.DataFrame:
     return c.reset_index(drop=True)
 
 
-def load_15m(path: Path) -> pd.DataFrame:
-    df = pd.read_parquet(path, columns=["date", "open", "high", "low", "close", "volume"])
-    df["date"] = pd.to_datetime(df["date"], utc=True).dt.as_unit("ns")  # the dataset stores milliseconds; keep one unit everywhere
-    return df.drop_duplicates("date").set_index("date").sort_index()
+load_15m = load_bars   # the 15m loader under its earlier name
 
 
 def main() -> None:

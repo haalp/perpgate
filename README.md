@@ -37,8 +37,9 @@ python scripts/fetch_metrics.py      # optional for now; slow
 
 Every threshold is a named constant at the top of the script.
 
-A hole longer than three days in a pair's history starts a new, separate stretch: tickers get reused, and
-no level, average or return is computed across the two assets.
+A hole longer than seven days in a pair's history starts a new, separate stretch: tickers get reused, and
+no level, average or return is computed across the two assets. `scripts/bars.py` first removes the stretches
+where the dataset repeats a dead contract's last price with zero volume, and rebuilds daily bars from 15m.
 
 ## Status
 

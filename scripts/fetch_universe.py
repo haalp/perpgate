@@ -26,8 +26,10 @@ from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling scripts
+from bars import SUFFIX, daily_bars  # noqa: E402
+
 REPO = "rogerdehe/klines-binance"
-SUFFIX = "_USDT_USDT"  # USDT-margined perpetual naming in the dataset
 TF_FREQ = {"1m": "1min", "3m": "3min", "5m": "5min", "15m": "15min", "1h": "1h", "4h": "4h", "8h": "8h", "1d": "1D"}
 
 # Stablecoins and pegged assets barely move, so the setups do not apply.
@@ -95,10 +97,10 @@ def build_universe(data: Path, top: int, min_days: int) -> pd.DataFrame:
         pair = f.stem
         if base_of(pair) in excluded:
             continue
-        df = read_klines(f)
+        df = daily_bars(data, pair)   # from 15m when on disk: the dataset's daily files have holes
         if df.empty:
             continue
-        usd = (df["close"] * df["volume"]).groupby(df["date"].dt.tz_localize(None).dt.to_period("M"))
+        usd = (df["close"] * df["volume"]).groupby(df.index.tz_localize(None).to_period("M"))
         m = pd.DataFrame({"usd_volume": usd.sum(), "days": usd.size()})
         m["pair"] = pair
         rows.append(m.reset_index(names="vol_month"))
